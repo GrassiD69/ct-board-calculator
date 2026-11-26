@@ -1,71 +1,86 @@
 @ -----------------------------------------------------------------------------
-@ calc.s - arithmetic functions for the CT Board calculator
+@ calc.s - arithmetic functions
 @
 @ All functions follow the AAPCS:
 @   - arguments in r0..r3, return value in r0
 @   - r4..r7 must be saved with push/pop if they are used
 @   - return with "bx lr" (or "pop {..., pc}" when lr was pushed)
 @ -----------------------------------------------------------------------------
-
         .syntax unified
-        .cpu    cortex-m0       @ assembler rejects anything outside Armv6-M
+        .arch   armv6-m
+        .cpu    cortex-m0
         .thumb
 
         .text
         .align  2
 
-@ -----------------------------------------------------------------------------
-@ uint32_t add(uint32_t first_operand, uint32_t second_operand)
-@   r0 = first_operand, r1 = second_operand
-@   returns r0 = first_operand + second_operand
-@ -----------------------------------------------------------------------------
+//exports
         .global add
+        .global subtract
+        .global multiply
+        .global divide
+
+//functions
         .type   add, %function
 add:
-        @ TODO
-        movs    r0, #0
+        adds    r0, r1
         bx      lr
-        .size   add, . - add
 
-@ -----------------------------------------------------------------------------
-@ uint32_t subtract(uint32_t first_operand, uint32_t second_operand)
-@   r0 = first_operand, r1 = second_operand
-@   returns r0 = first_operand - second_operand
-@ -----------------------------------------------------------------------------
-        .global subtract
         .type   subtract, %function
 subtract:
-        @ TODO
-        movs    r0, #0
+        subs    r0, r1
         bx      lr
-        .size   subtract, . - subtract
 
-@ -----------------------------------------------------------------------------
-@ uint32_t multiply(uint32_t first_operand, uint32_t second_operand)
-@   r0 = first_operand, r1 = second_operand
-@   returns r0 = first_operand * second_operand
-@   own shift-and-add implementation, no "muls" (see lab 09)
-@ -----------------------------------------------------------------------------
-        .global multiply
+
         .type   multiply, %function
 multiply:
-        @ TODO
-        movs    r0, #0
-        bx      lr
-        .size   multiply, . - multiply
+        movs    r2, #0
+        movs    r3, #16
 
-@ -----------------------------------------------------------------------------
-@ uint32_t divide(uint32_t first_operand, uint32_t second_operand)
-@   r0 = first_operand (dividend), r1 = second_operand (divisor)
-@   returns r0 = first_operand / second_operand
-@   own shift-and-subtract implementation (Armv6-M has no divide instruction)
-@ -----------------------------------------------------------------------------
-        .global divide
+.Lmul_loop:
+        
+        lsrs    r0, #1
+        bcc     .Lno_add
+        adds    r2, r1 
+.Lno_add:
+
+.Lshift_multiplicant:
+        lsls    r1, #1
+        subs    r3, #1
+
+        bne     .Lmul_loop
+
+
+.Lmul_loop_done:
+        movs    r0, r2
+        bx lr
+        
+
         .type   divide, %function
 divide:
-        @ TODO
-        movs    r0, #0
+        push    {r4}   
+        movs    r2, #0   
+        movs    r3, #0    
+        movs    r4, #32 
+
+.Ldiv_loop:
+        lsls    r2, #1
+        lsls    r0, #1
+        adcs    r3, r3
+        bcs     .Ldiv_subtract
+        cmp     r3, r1
+        blo     .Ldiv_next
+
+.Ldiv_subtract:
+        subs    r3, r1
+        adds    r2, #1
+
+.Ldiv_next:
+        subs    r4, #1
+        bne     .Ldiv_loop
+
+        movs    r0, r2
+        pop     {r4}
         bx      lr
-        .size   divide, . - divide
 
         .end
